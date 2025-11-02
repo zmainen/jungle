@@ -1,0 +1,214 @@
+# Jungle Viewer Configuration
+# Configuration for multi-source conversation viewer and analyzer
+
+# Data Sources
+sources:
+  chatgpt:
+    enabled: true
+    input_path: "/Users/zach/Downloads/extracted/conversations.json"
+    auto_import: false  # Set true for automatic import on startup
+
+  google_drive:
+    enabled: false  # Enable when ready to use
+    credentials_path: "~/.secrets"  # Path to credentials file or env var
+    credentials_env: "GOOGLE_DRIVE_CREDENTIALS"  # Environment variable name
+    folder_ids: []  # Add Google Drive folder IDs to monitor
+      # - "folder-id-1"
+      # - "folder-id-2"
+    file_types:
+      - "gdoc"  # Google Docs
+      - "txt"   # Text files
+      - "md"    # Markdown files
+    sync_interval: "daily"  # Options: hourly, daily, weekly, manual
+    max_file_size_mb: 50  # Skip files larger than this
+
+  bear:
+    enabled: false  # Enable when ready to use
+    database_path: "~/Library/Group Containers/9K33E3U3T4.net.shinyfrog.bear/Application Data/database.sqlite"
+    tags_to_import: []  # Empty = import all; specify tags to filter
+      # - "journal"
+      # - "notes"
+      # - "research"
+    exclude_tags: []  # Tags to exclude from import
+      # - "private"
+    include_archived: false
+    include_trashed: false
+
+# Storage Configuration
+storage:
+  data_dir: "./data"
+  conversations_dir: "./data/conversations"
+  exports_dir: "./data/exports"
+  database: "./data/metadata.db"
+  backup_dir: "./data/backups"
+  auto_backup: true
+  backup_retention_days: 30
+
+# OpenAI API Configuration
+openai:
+  api_key: "${OPENAI_API_KEY}"  # Environment variable substitution
+  embedding_model: "text-embedding-3-small"
+  embedding_dimensions: 1536
+  rate_limit_delay: 0.1  # Seconds between API calls
+  max_retries: 3
+  timeout: 30
+
+# Analysis Configuration
+analysis:
+  max_keywords: 10
+  auto_tags_per_conversation: 5
+  min_keyword_frequency: 2
+  similarity_top_n: 10
+  similarity_threshold: 0.5
+  enable_embeddings: true
+  auto_tag_on_import: true
+
+# Topic Categories for Auto-Tagging
+topics:
+  technical:
+    - "code"
+    - "programming"
+    - "python"
+    - "javascript"
+    - "api"
+    - "database"
+    - "server"
+    - "bug"
+    - "error"
+    - "debug"
+    - "git"
+    - "software"
+    - "development"
+    - "function"
+    - "class"
+    - "algorithm"
+
+  research:
+    - "study"
+    - "research"
+    - "analysis"
+    - "data"
+    - "science"
+    - "experiment"
+    - "hypothesis"
+    - "theory"
+    - "paper"
+    - "publication"
+    - "methodology"
+
+  neuroscience:
+    - "brain"
+    - "neuron"
+    - "cognitive"
+    - "neural"
+    - "consciousness"
+    - "psychology"
+    - "neuroscience"
+    - "perception"
+    - "memory"
+    - "learning"
+
+  philosophy:
+    - "philosophy"
+    - "ethics"
+    - "metaphysics"
+    - "epistemology"
+    - "logic"
+    - "ontology"
+    - "phenomenology"
+    - "existence"
+    - "consciousness"
+    - "meaning"
+
+  writing:
+    - "write"
+    - "article"
+    - "essay"
+    - "blog"
+    - "draft"
+    - "editing"
+    - "content"
+    - "story"
+    - "narrative"
+    - "publish"
+
+  personal:
+    - "personal"
+    - "life"
+    - "family"
+    - "health"
+    - "travel"
+    - "food"
+    - "hobby"
+    - "relationship"
+
+  work:
+    - "work"
+    - "job"
+    - "project"
+    - "meeting"
+    - "deadline"
+    - "client"
+    - "business"
+    - "professional"
+    - "career"
+
+  education:
+    - "learn"
+    - "tutorial"
+    - "course"
+    - "teaching"
+    - "education"
+    - "study"
+    - "lesson"
+    - "training"
+
+# Length Categories
+length_categories:
+  short: [0, 5]
+  medium: [6, 20]
+  long: [21, 50]
+  very_long: [51, 999999]
+
+# Model Names (for display)
+model_names:
+  gpt-4o: "GPT-4o"
+  gpt-5: "GPT-5"
+  gpt-4: "GPT-4"
+  o1-preview: "o1-preview"
+  o3: "o3"
+  gpt-3.5-turbo: "GPT-3.5 Turbo"
+
+# UI Settings (Streamlit)
+ui:
+  conversations_per_page: 50
+  preview_message_count: 5
+  port: 8501
+  theme: "light"  # Options: light, dark, auto
+  show_source_badges: true
+
+# Export Settings
+export:
+  formats:
+    - "generic"
+    - "obsidian"
+    - "bear"
+  default_format: "generic"
+  include_metadata: true
+  include_embeddings: false
+  zip_exports: true
+
+# CLI Settings
+cli:
+  verbose: false
+  color: true  # Colored output
+  progress_bars: true
+  confirm_destructive: true  # Ask before deleting/overwriting
+
+# Logging
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  file: "./data/jungle-viewer.log"
+  max_size_mb: 10
+  backup_count: 5
+  console: true
