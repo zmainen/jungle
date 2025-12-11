@@ -147,6 +147,16 @@ class Database:
             )
         """)
 
+        # Full-Text Search (FTS5) table for conversation content
+        cursor.execute("""
+            CREATE VIRTUAL TABLE IF NOT EXISTS conversations_fts USING fts5(
+                conversation_id UNINDEXED,
+                title,
+                content,
+                tokenize='porter unicode61'
+            )
+        """)
+
         self.conn.commit()
         print(f"Database schema initialized at {self.db_path}")
 
@@ -236,6 +246,10 @@ class Database:
         # Add tags
         if conversation.tags:
             self.add_tags_to_conversation(conv_id, conversation.tags, is_auto_generated=True)
+
+        # Index content for full-text search (auto-index)
+        if file_path:
+            self.index_conversation_content(conv_id, file_path, conversation.title)
 
         self.conn.commit()
         return conv_id
@@ -588,6 +602,123 @@ class Database:
             embeddings[row[0]] = pickle.loads(row[1])
 
         return embeddings
+
+    # ========================================================================
+    # Full-Text Search (FTS5) operations
+    # ========================================================================
+
+    def _extract_content_from_markdown(self, file_path: str) -> str:
+        """Extract searchable content from markdown file.
+
+        Args:
+            file_path: Path to markdown file
+
+        Returns:
+            Extracted content (without YAML frontmatter and headings)
+        """
+        try:
+            with open(file_path, 'r', encoding='utf-8') as f:
+                content = f.read()
+
+            # Remove YAML frontmatter
+            if content.startswith('---'):
+                parts = content.split('---', 2)
+                if len(parts) >= 3:
+                    content = parts[2].strip()
+
+            # Remove message headings (## User, ## Assistant) but keep content
+            import re
+            # Remove lines that are just role headers
+            content = re.sub(r'^## (User|Assistant|System)( \([^)]+\))?\s*$', '', content, flags=re.MULTILINE)
+
+            # Clean up extra whitespace
+            content = re.sub(r'\n{3,}', '\n\n', content)
+
+            return content.strip()
+
+        except Exception as e:
+            print(f"Warning: Could not extract content from {file_path}: {e}")
+            return ""
+
+    def index_conversation_content(self, conversation_id: int, file_path: str, title: str):
+        """Index conversation content for full-text search.
+
+        Args:
+            conversation_id: Conversation ID
+            file_path: Path to markdown file
+            title: Conversation title
+        """
+        if not file_path or not Path(file_path).exists():
+            return
+
+        content = self._extract_content_from_markdown(file_path)
+
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            INSERT OR REPLACE INTO conversations_fts (conversation_id, title, content)
+            VALUES (?, ?, ?)
+        """, (conversation_id, title, content))
+
+        self.conn.commit()
+
+    def search_full_text(self, query: str, limit: int = 50) -> List[Dict[str, Any]]:
+        """Search conversations using full-text search.
+
+        Args:
+            query: Search query
+            limit: Maximum results to return
+
+        Returns:
+            List of conversation dictionaries with search snippets
+        """
+        if not query:
+            return []
+
+        cursor = self.conn.cursor()
+
+        # FTS5 search with snippet extraction
+        cursor.execute("""
+            SELECT
+                c.*,
+                snippet(conversations_fts, 2, '<mark>', '</mark>', '...', 50) as snippet,
+                rank
+            FROM conversations_fts fts
+            JOIN conversations c ON fts.conversation_id = c.id
+            WHERE conversations_fts MATCH ?
+            ORDER BY rank
+            LIMIT ?
+        """, (query, limit))
+
+        results = []
+        for row in cursor.fetchall():
+            conv = dict(row)
+            # Get tags
+            conv['tags'] = self.get_conversation_tags(conv['id'])
+            results.append(conv)
+
+        return results
+
+    def reindex_all_content(self):
+        """Reindex all conversations for full-text search.
+
+        Returns:
+            Number of conversations indexed
+        """
+        cursor = self.conn.cursor()
+
+        # Get all conversations with file paths
+        cursor.execute("SELECT id, file_path, title FROM conversations WHERE file_path IS NOT NULL")
+        conversations = cursor.fetchall()
+
+        indexed_count = 0
+        for conv_id, file_path, title in conversations:
+            try:
+                self.index_conversation_content(conv_id, file_path, title)
+                indexed_count += 1
+            except Exception as e:
+                print(f"Warning: Failed to index conversation {conv_id}: {e}")
+
+        return indexed_count
 
     # ========================================================================
     # Statistics

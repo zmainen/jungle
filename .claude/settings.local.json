@@ -8,7 +8,14 @@
       "Bash(jungle stats:*)",
       "Bash(jungle --help:*)",
       "Bash(jungle config:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git push:*)",
+      "Bash(git pull:*)",
+      "Bash(git rm:*)",
+      "Bash(git commit:*)",
+      "Bash(jungle db reindex:*)",
+      "Bash(jungle ui:*)",
+      "Bash(pkill:*)"
     ],
     "deny": [],
     "ask": []

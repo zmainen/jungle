@@ -1,6 +1,8 @@
 # Jungle Viewer 🌴
 
-Multi-source conversation browser and analyzer. Import, organize, tag, and export conversations from ChatGPT, Google Drive, and Bear notes.
+Multi-source entry browser and analyzer. Import, organize, tag, and export entries (notes, docs, and conversations) from ChatGPT, Google Drive, and Bear notes.
+
+**What is an entry?** Jungle treats all content as "entries" - whether it's a ChatGPT conversation, a Google Doc, or a Bear note. This unified approach lets you organize, search, and analyze all your textual content in one place.
 
 ## Features
 
@@ -10,7 +12,7 @@ Multi-source conversation browser and analyzer. Import, organize, tag, and expor
 - **Markdown Export**: Export to generic markdown, Obsidian, or Bear formats
 - **SQLite Database**: Fast, local storage with full-text search
 - **Auto-Tagging**: Automatic topic extraction and categorization (coming soon)
-- **Similarity Search**: Find related conversations using embeddings (coming soon)
+- **Similarity Search**: Find related entries using embeddings (coming soon)
 - **Web UI**: Optional Streamlit interface for browsing (coming soon)
 
 ## Installation
@@ -36,7 +38,7 @@ jungle db init
 
 ## Quick Start
 
-### Import ChatGPT Conversations
+### Import Entries from ChatGPT
 
 ```bash
 # Import from ChatGPT export
@@ -44,10 +46,10 @@ jungle import chatgpt /path/to/conversations.json
 ```
 
 This will:
-- Parse all conversations from the JSON export
+- Parse all entries from the JSON export
 - Export each to markdown with YAML frontmatter
 - Store metadata in SQLite database
-- Save files to `data/conversations/`
+- Save files to `data/conversations/` (note: directory name retained for backward compatibility)
 
 ### View Statistics
 
@@ -101,23 +103,23 @@ sources:
 ### Import
 
 ```bash
-jungle import chatgpt <json-file>       # Import ChatGPT conversations
-jungle import google-drive --folder-id <ID>  # Import from Google Drive
+jungle import chatgpt <json-file>       # Import ChatGPT entries (conversations)
+jungle import google-drive --folder-id <ID>  # Import from Google Drive (docs)
 jungle import bear --all                # Import all Bear notes
 ```
 
 ### Search & Discovery
 
 ```bash
-jungle search "keyword"                 # Search conversations (coming soon)
-jungle similar <conversation-id>       # Find similar conversations (coming soon)
+jungle search "keyword"                 # Search entries (coming soon)
+jungle similar <entry-id>              # Find similar entries (coming soon)
 ```
 
 ### Tag Management
 
 ```bash
 jungle tag list                        # List all tags (coming soon)
-jungle tag add <id> <tag>             # Add tag to conversation (coming soon)
+jungle tag add <id> <tag>             # Add tag to entry (coming soon)
 jungle tag auto                       # Auto-generate tags (coming soon)
 ```
 
@@ -164,23 +166,23 @@ jungle-viewer/
 │   ├── similarity.py
 │   └── stats.py
 └── data/                 # Generated data (gitignored)
-    ├── conversations/    # Markdown files
+    ├── conversations/    # Markdown files (name kept for backward compatibility)
     ├── exports/         # Exported collections
     └── metadata.db      # SQLite database
 ```
 
 ## Data Format
 
-Each conversation is exported as markdown with YAML frontmatter:
+Each entry is exported as markdown with YAML frontmatter:
 
 ```markdown
 ---
-title: "Conversation Title"
-source: chatgpt
+title: "Entry Title"
+source: chatgpt  # or 'google_drive', 'bear'
 source_id: "uuid-here"
 create_time: "2025-01-15T10:30:00Z"
-model: "gpt-4o"
-message_count: 42
+model: "gpt-4o"  # for ChatGPT entries
+message_count: 42  # for conversation-type entries
 tags:
   - technical
   - python
@@ -195,6 +197,8 @@ Message content here...
 Response content here...
 ```
 
+**Note:** For non-conversation entries (Google Docs, Bear notes), the format adapts - `message_count` and role headers are omitted, and content appears as standard markdown.
+
 ## Development Status
 
 ### ✅ Completed (Phase 0 & 1)
@@ -202,7 +206,7 @@ Response content here...
 - [x] YAML configuration system
 - [x] Click-based CLI framework
 - [x] Multi-source parser architecture
-- [x] ChatGPT parser (tested with 1,200+ conversations)
+- [x] ChatGPT parser (tested with 1,200+ entries)
 - [x] Google Drive parser
 - [x] Bear notes parser
 - [x] SQLite database with multi-source support

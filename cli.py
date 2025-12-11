@@ -559,6 +559,33 @@ def db_restore(ctx, backup_file):
     console.print("[yellow]Database restore not yet implemented[/yellow]")
 
 
+@db.command('reindex')
+@click.pass_context
+def db_reindex(ctx):
+    """Reindex all conversations for full-text search."""
+    config = ctx.obj['config']
+
+    from storage.database import Database
+
+    console.print("[bold blue]Reindexing all conversations for full-text search[/bold blue]")
+    console.print(f"Database: {config.database_path}")
+
+    try:
+        with Database(str(config.database_path)) as db:
+            # Run migration
+            from migrations.add_fts_index import run_migration
+            run_migration(db)
+
+        console.print("\n[bold green]✓ Reindexing complete![/bold green]")
+
+    except Exception as e:
+        console.print(f"\n[bold red]Error during reindexing:[/bold red] {e}")
+        if ctx.obj.get('verbose'):
+            import traceback
+            console.print(traceback.format_exc())
+        sys.exit(1)
+
+
 # ============================================================================
 # Config Commands
 # ============================================================================

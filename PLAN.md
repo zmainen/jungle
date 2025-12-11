@@ -2,11 +2,13 @@
 
 ## Project Overview
 
-**Goal:** Create a CLI-based tool with optional web UI to browse, organize, tag, and export conversations from multiple sources (ChatGPT, Google Drive/Docs, Bear notes).
+**Goal:** Create a CLI-based tool with optional web UI to browse, organize, tag, and export entries (notes, docs, and conversations) from multiple sources (ChatGPT, Google Drive/Docs, Bear notes).
+
+**What is an entry?** Jungle treats all imported content as "entries" - whether it's a ChatGPT conversation, a Google Doc, or a Bear note. This unified terminology reflects the flexible nature of the content.
 
 **Location:** `~/python/jungle-viewer/`
 
-**Output:** `~/python/jungle-viewer/data/` (supports multiple conversation sources)
+**Output:** `~/python/jungle-viewer/data/` (supports multiple entry sources)
 
 **Interfaces:**
 
@@ -20,7 +22,7 @@
 3. **YAML Configuration** - Flexible configuration with environment variable substitution
 4. **Parse & Convert** - Parse various formats → Markdown files with YAML frontmatter
 5. **Auto-Tagging** - Automatic topic extraction and categorization using TF-IDF
-6. **Similarity Analysis** - Find related conversations using OpenAI embeddings
+6. **Similarity Analysis** - Find related entries using OpenAI embeddings
 7. **Interactive Browser** - Streamlit web UI for browsing, filtering, searching
 8. **Tag Management** - Add/edit/remove tags, bulk operations (CLI + UI)
 9. **Visualizations** - Timeline, topic clusters, tag clouds, activity heatmap
@@ -33,10 +35,10 @@ jungle-viewer/
 ├── cli.py                # Click CLI entry point ✅
 ├── config.yaml           # YAML configuration ✅
 ├── config_loader.py      # Load/validate YAML config ✅
-├── parsers/              # Parse various formats → structured data
+├── parsers/              # Parse various formats → structured data (entries)
 │   ├── __init__.py       ✅
 │   ├── base_parser.py    # Abstract base for all parsers ✅
-│   ├── chatgpt_parser.py # Parse ChatGPT conversations.json
+│   ├── chatgpt_parser.py # Parse ChatGPT conversations ✅
 │   ├── google_drive_parser.py  # Parse Google Drive/Docs ✅
 │   └── bear_parser.py    # Parse Bear notes ✅
 ├── exporters/            # Export to various MD formats
@@ -85,13 +87,13 @@ jungle-viewer/
 
 ### ⏳ To Do
 
-1. **Parser Module**
+1. **Parser Module** ✅ COMPLETED
    - ChatGPT parser (`parsers/chatgpt_parser.py`)
    - Update parser `__init__.py` to export all parsers
-2. **Database Schema**
+2. **Database Schema** ✅ COMPLETED
    - Update `storage/database.py` with multi-source support
    - Add `sources` table
-   - Add `source` and `source_id` columns to conversations
+   - Add `source` and `source_id` columns to entries (currently named 'conversations' for backward compatibility)
 3. **Exporters**
    - Markdown exporter (generic)
    - Obsidian exporter
@@ -130,9 +132,9 @@ jungle-viewer/
 - `user.json` - User profile metadata
 - Various image attachments and audio directories
 
-**Conversation Statistics:**
+**Entry Statistics:**
 
-- Total: 1,205 conversations
+- Total: 1,205 entries (ChatGPT conversations)
 - Date range: Dec 25, 2022 - Oct 31, 2025
 - Average length: 18.5 messages
 - Longest: 995 messages ("Wizardry Integration Stack")
@@ -162,11 +164,11 @@ jungle-viewer/
 
 ### Auto-Tagging Strategy
 
-1. **Keyword Extraction** - Use TF-IDF to extract top keywords per conversation
+1. **Keyword Extraction** - Use TF-IDF to extract top keywords per entry
 2. **Topic Categorization** - Map keywords to predefined categories:
    - technical, research, neuroscience, philosophy, writing, personal, work, education
-3. **Metadata Tags** - Add temporal (year/month), model, length category
-4. **Output** - 3-7 auto-generated tags per conversation
+3. **Metadata Tags** - Add temporal (year/month), model (for ChatGPT), length category
+4. **Output** - 3-7 auto-generated tags per entry
 5. **User Editable** - All tags can be modified via UI
 
 ### Embeddings Approach
@@ -174,19 +176,19 @@ jungle-viewer/
 **Model:** OpenAI `text-embedding-3-small` (1536 dimensions)
 
 **Strategy:**
-- Embed conversation summaries (title + first/last messages, ~200 tokens each)
+- Embed entry summaries (title + first/last messages for conversations, title + excerpt for docs/notes, ~200 tokens each)
 - Store embeddings in SQLite for fast retrieval
 - Compute cosine similarity for relatedness
 - Cache to avoid regeneration
 
 **Cost Estimate:**
-- 1,205 conversations × 200 tokens ≈ 240K tokens
+- 1,205 entries × 200 tokens ≈ 240K tokens
 - At $0.02 per 1M tokens ≈ $0.005 one-time cost
 
 **Similarity Features:**
-- Find N most similar conversations (default: 10)
+- Find N most similar entries (default: 10)
 - Minimum similarity threshold (default: 0.5)
-- Group related conversations
+- Group related entries
 - Visualize similarity network
 
 ### Markdown Format
@@ -194,12 +196,13 @@ jungle-viewer/
 **Frontmatter (YAML):**
 ```yaml
 ---
-title: "Conversation Title"
-conversation_id: "uuid-here"
+title: "Entry Title"
+source: chatgpt  # or 'google_drive', 'bear'
+source_id: "uuid-here"
 create_time: "2025-01-15T10:30:00Z"
 update_time: "2025-01-15T12:45:00Z"
-model: "gpt-4o"
-message_count: 42
+model: "gpt-4o"  # for ChatGPT entries
+message_count: 42  # for conversation-type entries
 tags:
   - technical
   - python
@@ -208,7 +211,7 @@ tags:
 ---
 ```
 
-**Body Format:**
+**Body Format (for conversations):**
 ```markdown
 ## User (2025-01-15 10:30)
 
@@ -219,22 +222,27 @@ Message content here...
 Response content here...
 ```
 
+**Body Format (for docs/notes):**
+Standard markdown without role headers.
+
 ### Database Schema
 
 **Tables:**
 
-1. **conversations**
+1. **conversations** (note: table name kept for backward compatibility; represents all entries)
    - id (PRIMARY KEY)
-   - conversation_id (UNIQUE, from ChatGPT)
-   - title
-   - create_time
-   - update_time
-   - model
-   - message_count
-   - file_path
-   - is_archived
-   - is_starred (user-added)
-   - is_favorite (user-added)
+   - source (TEXT: 'chatgpt', 'google_drive', 'bear')
+   - source_id (TEXT: UNIQUE identifier from source)
+   - title (TEXT)
+   - create_time (TIMESTAMP)
+   - update_time (TIMESTAMP)
+   - model (TEXT: for ChatGPT entries)
+   - message_count (INTEGER: for conversation-type entries)
+   - file_path (TEXT)
+   - url (TEXT: optional)
+   - is_archived (BOOLEAN)
+   - is_starred (BOOLEAN: user-added)
+   - is_favorite (BOOLEAN: user-added)
 
 2. **tags**
    - id (PRIMARY KEY)
@@ -242,13 +250,13 @@ Response content here...
    - color (optional, for UI)
    - is_auto_generated (boolean)
 
-3. **conversation_tags**
+3. **conversation_tags** (note: table name kept for backward compatibility; represents entry tags)
    - conversation_id (FK)
    - tag_id (FK)
    - PRIMARY KEY (conversation_id, tag_id)
 
 4. **embeddings**
-   - conversation_id (FK, PRIMARY KEY)
+   - conversation_id (FK, PRIMARY KEY) (note: references entries)
    - embedding (BLOB, pickled numpy array)
    - generated_at (timestamp)
 
@@ -272,15 +280,15 @@ Response content here...
 - Favorites toggle
 
 **Main Area:**
-- Sortable table (title, date, length, model, tags)
+- Sortable table (title, date, length, model, tags, source)
 - Pagination (50 per page)
 - Row selection for bulk operations
-- Click to preview conversation
+- Click to preview entry
 
 **Preview Pane:**
-- Full conversation display
+- Full entry display (formatted based on source type)
 - Tag editor (add/remove tags)
-- Similar conversations list
+- Similar entries list
 - Star/favorite button
 - Export button
 
@@ -295,21 +303,21 @@ Response content here...
 - All tags with counts
 - Rename/merge/delete operations
 - Bulk tagging interface
-- Auto-tag suggestions for untagged conversations
+- Auto-tag suggestions for untagged entries
 - Tag statistics and distribution
 
 #### 5. 🔗 Relatedness Explorer
-- Select a conversation
+- Select an entry
 - Display similarity scores
 - Interactive network graph
-- Create collections of related conversations
+- Create collections of related entries
 
 #### 6. 📤 Export
-- Filter/select conversations to export
+- Filter/select entries to export
 - Choose format (Obsidian/Bear/Generic)
 - Preview export
 - Download as ZIP or save to directory
-- Batch export by tag/date/etc.
+- Batch export by tag/date/source/etc.
 
 ## Configuration Settings
 
@@ -343,13 +351,13 @@ jungle config edit             # Open in editor
 ### Import Commands
 
 ```bash
-# Import ChatGPT conversations
+# Import ChatGPT entries (conversations)
 jungle import chatgpt /path/to/conversations.json
 
-# Import from Google Drive
+# Import from Google Drive (docs)
 jungle import google-drive --folder-id <FOLDER_ID>
 
-# Import from Bear (all notes)
+# Import from Bear (notes)
 jungle import bear --all
 
 # Import specific Bear tags
@@ -371,11 +379,11 @@ jungle sync bear
 ### Search & Discovery
 
 ```bash
-# Search conversations
+# Search entries
 jungle search "machine learning" --tag technical --limit 20
 
-# Find similar conversations
-jungle similar <conversation-id> --top-n 10
+# Find similar entries
+jungle similar <entry-id> --top-n 10
 ```
 
 ### Tag Management
@@ -384,10 +392,10 @@ jungle similar <conversation-id> --top-n 10
 # List all tags
 jungle tag list --sort count
 
-# Add tags to conversation
-jungle tag add <conversation-id> python research
+# Add tags to entry
+jungle tag add <entry-id> python research
 
-# Auto-generate tags for all conversations
+# Auto-generate tags for all entries
 jungle tag auto --dry-run
 jungle tag auto  # Actually generate
 ```
@@ -395,8 +403,8 @@ jungle tag auto  # Actually generate
 ### Export
 
 ```bash
-# Export single conversation
-jungle export --conversation-id <id> --format obsidian
+# Export single entry
+jungle export --entry-id <id> --format obsidian
 
 # Export by tag
 jungle export --tag research --format bear --output ~/exports
@@ -411,8 +419,11 @@ jungle export --all --format generic --output ~/exports
 # General stats
 jungle stats
 
-# Stats by source
+# Stats by source (chatgpt, google_drive, bear)
 jungle stats --by-source
+
+# Stats by model (for ChatGPT entries)
+jungle stats --by-model
 
 # Stats by tag
 jungle stats --by-tag
@@ -459,21 +470,20 @@ jungle ui --no-browser
 6. Create `google_drive_parser.py` for Google Drive import
 7. Create `bear_parser.py` for Bear notes import
 
-### Phase 1: Core Infrastructure (3-4 hours)
+### Phase 1: Core Infrastructure ✅ COMPLETED
 
-1. Create `parsers/chatgpt_parser.py`
+1. Create `parsers/chatgpt_parser.py` ✅
    - Parse conversations.json
    - Extract all metadata
    - Handle edge cases
-2. Update `storage/database.py`
+2. Update `storage/database.py` ✅
    - Multi-source SQLite schema
-   - Add `sources` table
-   - Add source fields to conversations
+   - Add source fields to entries (table named 'conversations')
    - CRUD operations
    - Query helpers
-3. Create `exporters/markdown_exporter.py`
+3. Create `exporters/markdown_exporter.py` ✅
    - Generate YAML frontmatter
-   - Format conversation content
+   - Format content (adapts to entry type)
    - Save to file
 
 ### Phase 2: Analysis (2-3 hours)
@@ -595,30 +605,30 @@ python cli.py import bear --all
 ### Daily CLI Usage
 
 ```bash
-# Search conversations
-python cli.py search "machine learning"
+# Search entries
+jungle search "machine learning"
 
-# Find similar conversations
-python cli.py similar <conversation-id>
+# Find similar entries
+jungle similar <entry-id>
 
 # View statistics
-python cli.py stats
+jungle stats
 
-# Export conversations
-python cli.py export --tag research --format obsidian
+# Export entries
+jungle export --tag research --format obsidian
 ```
 
 ### Web UI Usage
 
 ```bash
 # Launch Streamlit interface
-python cli.py ui
+jungle ui
 
 # Or directly
 streamlit run app.py
 
 # Opens browser at http://localhost:8501
-# Browse, search, tag, and export conversations
+# Browse, search, tag, and export entries
 ```
 
 ## Export Formats
@@ -642,10 +652,10 @@ streamlit run app.py
 ## Future Enhancements
 
 **Possible additions:**
-- Support for other chat exports (Claude, Notion, etc.)
-- AI-powered conversation summarization
+- Support for other sources (Claude conversations, Notion pages, Evernote, etc.)
+- AI-powered entry summarization
 - Semantic search using embeddings
-- Conversation threading/grouping
+- Entry threading/grouping
 - Export to Notion database
 - React frontend (if Streamlit limitations found)
 - Multi-user support
